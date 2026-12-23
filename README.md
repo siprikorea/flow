@@ -205,7 +205,7 @@ same way anyone else's would be and published to the registry — the app has no
 registry entries (id, version, description, ports, category) are hand-kept in
 `flow-modules/registry.json`; a release build fails if it drifts from the jars actually built.
 
-An module also declares its own `category` ("crypto", "ai", "messaging", "other"), which is what
+An module also declares its own `category` ("crypto", "pki", "ai", "messaging", "other"), which is what
 groups it in the palette — the registry's copy groups the Modules screen, and a test holds the two
 to the same answer. One that declares nothing, or a category this build has not heard of, is listed
 under Other rather than dropped.

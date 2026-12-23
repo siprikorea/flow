@@ -38,12 +38,17 @@ Gradle subprojects (`settings.gradle.kts`):
 - **`flow-module-api`**: the contract modules are compiled against (`ModuleExtension`,
   `ViewExtension`, `ExtensionOption`). **It is an ABI.** Users already have jars built against
   it, so changes must be additive only: new members with defaults, never a new parameter on an
-  existing signature (v1.5.0 broke every installed module this way). `ModuleAbiTest` checks this.
+  existing signature (v1.5.0 broke every installed module this way). `ModuleAbiTest`
+  covers only part of this: the `ExtensionOption` constructors, seven `ModuleExtension` members and
+  the legacy `ProcessorExtension` name. Check any other change by hand, `ViewExtension` included.
   The package stays `flow.extension.*` for compatibility.
 - **`flow-module-host`**: the worker process (plain Java: `ModuleWorker`, `Wire`). **Each module
-  runs in its own JVM.** Its classpath has only the contract, the Kotlin runtime and that module's
-  jars. Port data crosses a pipe. This isolation is what makes Stop reliable and keeps one
-  module's crash or dependencies away from the others.
+  runs in its own JVM.** Its classpath has the contract, the Kotlin runtime, that module's jars, and
+  the app's own third-party library jars (`ModuleProcess.uiJars()`), but not Flow's app code or
+  other modules. View modules get Compose this way, and `ai`, `slack` and `telegram` get
+  kotlinx-serialization; they declare these `compileOnly`, so removing or upgrading an app
+  dependency can break modules. Port data crosses a pipe. The separate process is what makes Stop
+  reliable and keeps one module's crash away from the others.
 - **`flow-mcp`**: wraps the official MCP Java SDK. `flow.mcp.FlowTools` (in the app) implements
   the tools without knowing about MCP. The in-app AI panel calls the same tools directly.
 - **`flow-modules/*`**: first-party modules, one subproject each, using `flow.*` ids. They depend
@@ -74,7 +79,8 @@ Key flows across files:
   jars that were built.
 - When behaviour changes, bump the version in **both** the module's `override val version` and its
   `registry.json` entry. Otherwise no update is offered to users.
-- Categories are `crypto`, `ai`, `messaging` and `other`. A test keeps the module's category and
+- Categories are `crypto`, `pki`, `ai`, `messaging` and `other` (`CATEGORIES` in
+  `model/RegistryModel.kt`). A test keeps the module's category and
   the registry's category in step.
 
 ## Tests
@@ -95,7 +101,9 @@ and load Skiko), not ordinary assertions.
   works fine.
 - `restoreRuntimeLauncher` puts `bin/java` back into the packaged runtime. Module workers and the
   MCP server need it. If you change packaging, test an installed build.
-- The JDK version (25) is declared in `flow/build.gradle.kts` and again in the shell launcher
-  `flow/mcpb/flow-mcp`. Keep them in step.
+- The JDK version (25) is declared in several places that must move together: `val jdk` in
+  `flow/build.gradle.kts`, `jvmToolchain(25)` in every other subproject's build file (all modules
+  included), `gradle/gradle-daemon-jvm.properties`, `java-version` in
+  `.github/workflows/build.yml`, and `NEED` in `flow/mcpb/flow-mcp`.
 - `multiplatform-markdown-renderer` must move together with the Compose version. When they drift
   apart, it compiles and then crashes at runtime.
