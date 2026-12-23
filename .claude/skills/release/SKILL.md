@@ -14,9 +14,9 @@ publishes to **`siprikorea/flow`** — the public download repo; the source repo
 If the build never starts — no runner, zero steps, ten seconds — that is not the code, and
 `release-local` is the way to get the same release out from this machine.
 
-**`latest` only moves on a tag.** The app reads its extension registry from
+**`latest` only moves on a tag.** The app reads its module registry from
 `releases/latest/download/extensions.json`, and GitHub's `latest` alias skips prereleases — so a
-change to an extension or the manifest reaches users **only when a `v*` tag is cut**. A nightly is
+change to a module or the manifest reaches users **only when a `v*` tag is cut**. A nightly is
 for downloading a jar by hand, nothing more. This has confused a release before.
 
 ## 1. Before pushing
@@ -33,28 +33,28 @@ listed=$(jq -r '.extensions[].file' flow-modules/registry.json | sort)
 git log --oneline origin/main..main          # what is about to go
 ```
 
-### If an extension changed
+### If a module changed
 
 Its version lives in **two** places and both must move, or the app offers no update and users keep
 the old jar:
 
-1. `flow-modules/<name>-extension/src/main/kotlin/.../XExtension.kt` — `override val version`
+1. `flow-modules/<name>-module/src/main/kotlin/.../XModule.kt` — `override val version`
 2. `flow-modules/registry.json` — that entry's `"version"`
 
-An extension whose behaviour changed but whose version did not is invisible: `registryState`
+A module whose behaviour changed but whose version did not is invisible: `registryState`
 compares the two numbers, finds them equal, and offers nothing.
 
-### If the extension API changed
+### If the module API changed
 
-`flow-module-api` is an ABI. Extensions are jars users already have, compiled against whatever
+`flow-module-api` is an ABI. Modules are jars users already have, compiled against whatever
 it looked like then.
 
 - **Additive only**: a new interface member with a default. Never a new parameter on
   `ExtensionOption` or any other existing signature.
-- `ExtensionAbiTest` pins this. If it fails, the change breaks every installed extension — v1.5.0
+- `ModuleAbiTest` pins this. If it fails, the change breaks every installed module — v1.5.0
   shipped exactly that (`NoSuchMethodError: ExtensionOption.<init>`) and needed v1.5.1 to undo it.
 - Adding a parameter also breaks *forwards*: jars built against the broken version stop working
-  when it is reverted. Bump those extensions so an update is offered.
+  when it is reverted. Bump those modules so an update is offered.
 
 ### If the app's own code changed
 
@@ -65,7 +65,7 @@ Two things CI cannot catch, because it compiles everything from source and never
   .dmg while Gradle runs fine. Check with `./gradlew :flow:suggestRuntimeModules` and add what it
   names.
 - **Anything that spawns a JVM.** `restoreRuntimeLauncher` puts `bin/java` back into the packaged
-  runtime, which jpackage strips; without it every extension worker and the MCP server fails to
+  runtime, which jpackage strips; without it every module worker and the MCP server fails to
   start in an installed app, silently. If packaging changes, re-verify (step 4).
 
 ## 2. Push and tag
@@ -78,7 +78,7 @@ git tag -a vX.Y.Z -m "vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Version: patch for a fix, minor for a feature or a new extension. Previous tags are annotated; keep
+Version: patch for a fix, minor for a feature or a new module. Previous tags are annotated; keep
 that.
 
 ## 3. Wait for the release, and check what is in it
@@ -130,7 +130,7 @@ ls "$APP/Contents/runtime/Contents/Home/bin/java"        # the stripped launcher
 codesign --verify --deep --strict "$APP" && echo "signature ok"
 cp -R "$APP" /tmp/ && hdiutil detach /tmp/flowmnt -quiet
 /tmp/Flow.app/Contents/MacOS/Flow &                       # must stay up
-sleep 14; pgrep -f ModuleWorker | wc -l                # must be > 0, or no extension works
+sleep 14; pgrep -f ModuleWorker | wc -l                # must be > 0, or no module works
 kill %1; pkill -f ModuleWorker
 ```
 
@@ -140,8 +140,8 @@ would clobber it.
 ## 5. Report
 
 Say the tag, what `latest` now serves, and what the user has to do: update the app, then
-**Settings ▸ Modules ▸ Refresh** before a new or updated extension appears. An
-extension that declares settings needs *both* halves updated — the app reads the declaration, the
+**Settings ▸ Modules ▸ Refresh** before a new or updated module appears. A
+module that declares settings needs *both* halves updated — the app reads the declaration, the
 jar makes it.
 
 Be explicit about what was not verified. Live-service paths (Slack, Telegram, OpenAI/Gemini CLIs)
