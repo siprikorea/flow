@@ -219,11 +219,13 @@ as an installed module. Each runs in a **sandbox**: an isolated classloader over
 folder's JARs, so one module's dependencies never clash with another's.
 
 Each module runs in **its own process**. The app starts a worker JVM per module the first
-time it is used and keeps it for later calls; its classpath is the module contract, the Kotlin
-runtime and that module's own jars, and nothing else. So an module's dependencies cannot meet
-the app's or another module's, it cannot reach `flow.core` or `flow.platform`, and what it does
-to its own JVM stays there — an module calling `Runtime.halt` takes down only its worker, and the
-next call starts a fresh one.
+time it is used and keeps it for later calls. It can see the module contract, the Kotlin runtime,
+that module's own jars, and the third-party libraries the app itself runs on, which are lent so that
+a view need not carry its own Compose. A library the app lends is found before a copy the module
+bundles, so a module that needs one of those gets the app's version. A module's dependencies cannot
+meet another module's, it cannot reach `flow.core` or `flow.platform`, and what it does to its own
+JVM stays there — a module calling `Runtime.halt` takes down only its worker, and the next call
+starts a fresh one.
 
 It is also what makes **Stop** unconditional: a module spinning in a loop that ignores interruption
 cannot be stopped inside a shared JVM by any means the platform offers, but a process can be ended.
